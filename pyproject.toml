@@ -36,6 +36,8 @@ Repository = "https://github.com/AnswerDotAI/solvelink"
 Issues = "https://github.com/AnswerDotAI/solvelink/issues"
 Documentation = "https://AnswerDotAI.github.io/solvelink/"
 
+[project.entry-points.nbdev]
+solvelink = "solvelink._modidx:d"
 [tool.fastship]
 branch = "main"
 

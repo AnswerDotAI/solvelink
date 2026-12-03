@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.10
+
+### New Features
+
+- Rename solvecdp to solvelink, add macOS AppleScript bridge helpers, and switch to fastship-docs ([#10](https://github.com/AnswerDotAI/solvelink/pull/10)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.9
 
 ### New Features

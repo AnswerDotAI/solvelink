@@ -16,6 +16,7 @@ d = { 'settings': { 'branch': 'main',
                                 'solvelink.core.Channel.is_open': ('api/core.html#channel.is_open', 'solvelink/core.py'),
                                 'solvelink.core.link_yolo': ('api/core.html#link_yolo', 'solvelink/core.py')},
             'solvelink.mac': { 'solvelink.mac': ('api/mac.html', 'solvelink/mac.py'),
+                               'solvelink.mac.sdefs': ('api/mac.html#sdefs', 'solvelink/mac.py'),
                                'solvelink.mac.aosa': ('api/mac.html#aosa', 'solvelink/mac.py'),
                                'solvelink.mac.osa': ('api/mac.html#osa', 'solvelink/mac.py'),
                                'solvelink.mac.aword': ('api/mac.html#aword', 'solvelink/mac.py'),
@@ -23,6 +24,10 @@ d = { 'settings': { 'branch': 'main',
                                'solvelink.mac.axl': ('api/mac.html#axl', 'solvelink/mac.py'),
                                'solvelink.mac.xl': ('api/mac.html#xl', 'solvelink/mac.py'),
                                'solvelink.mac.appt': ('api/mac.html#appt', 'solvelink/mac.py'),
-                               'solvelink.mac.ppt': ('api/mac.html#ppt', 'solvelink/mac.py')}}}
+                               'solvelink.mac.ppt': ('api/mac.html#ppt', 'solvelink/mac.py'),
+                               'solvelink.mac.asdef': ('api/mac.html#asdef', 'solvelink/mac.py'),
+                               'solvelink.mac.sdef': ('api/mac.html#sdef', 'solvelink/mac.py'),
+                               'solvelink.mac.sd': ('api/mac.html#sd', 'solvelink/mac.py'),
+                               'solvelink.mac.sdfind': ('api/mac.html#sdfind', 'solvelink/mac.py')}}}
 
 docs = {'API': ['solvelink.core', 'solvelink.mac']}

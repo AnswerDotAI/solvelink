@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.11
+
+### New Features
+
+- Add AppleScript vocabulary helpers, solvelink.skill, and solvelink.wordskill ([#11](https://github.com/AnswerDotAI/solvelink/pull/11)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.10
 
 ### New Features

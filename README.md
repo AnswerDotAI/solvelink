@@ -75,6 +75,21 @@ set style of tr to style heading1
 ''')
 ```
 
+### Word helpers and AppleScript builders
+
+For common Microsoft Word edits, sync helpers handle AppleScript quoting, paragraph styles, Track Changes formatting, and safe comments without writing raw AppleScript:
+
+```python
+word_add('Hi AAI!', style='Heading 1', new=True)
+word_add('From Jeremy')                          # applies next paragraph style (Normal)
+word_fmt('Jeremy', italic=True, para=2)          # Track-Changes-safe span formatting
+word_replace('AAI', 'Answer.AI')                 # preserves bookmarks and cross-references
+word_comment('Answer.AI', 'Check brand casing')  # anchored comment with required text
+word_read()                                      # compact numbered [style]: text snapshot
+```
+
+To batch multiple Word operations into a single `word(...)` call, compose `as_str`, `word_scope`, `word_font`, and `word_span` (which ends with a bare `_n` match count rather than an early `return`).
+
 ### Searching AppleScript vocabularies (`sd`, `sdfind`, `sdef`)
 
 `sdefs`, `sd`, and `sdfind` search 18 bundled XInclude-expanded macOS `.sdef.gz` dictionaries offline via `macscript.asvocab` (including Word, Excel, PowerPoint, Finder, System Events, and StandardAdditions), and automatically fall back to session-cached `sdef()` lookups through `solvebridge` (without prompting) for any unbundled app installed on your Mac:

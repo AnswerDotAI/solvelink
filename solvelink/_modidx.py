@@ -28,6 +28,15 @@ d = { 'settings': { 'branch': 'main',
                                'solvelink.mac.asdef': ('api/mac.html#asdef', 'solvelink/mac.py'),
                                'solvelink.mac.sdef': ('api/mac.html#sdef', 'solvelink/mac.py'),
                                'solvelink.mac.sd': ('api/mac.html#sd', 'solvelink/mac.py'),
-                               'solvelink.mac.sdfind': ('api/mac.html#sdfind', 'solvelink/mac.py')}}}
+                               'solvelink.mac.sdfind': ('api/mac.html#sdfind', 'solvelink/mac.py'),
+                               'solvelink.mac.as_str': ('api/mac.html#as_str', 'solvelink/mac.py'),
+                               'solvelink.mac.word_scope': ('api/mac.html#word_scope', 'solvelink/mac.py'),
+                               'solvelink.mac.word_font': ('api/mac.html#word_font', 'solvelink/mac.py'),
+                               'solvelink.mac.word_span': ('api/mac.html#word_span', 'solvelink/mac.py'),
+                               'solvelink.mac.word_read': ('api/mac.html#word_read', 'solvelink/mac.py'),
+                               'solvelink.mac.word_add': ('api/mac.html#word_add', 'solvelink/mac.py'),
+                               'solvelink.mac.word_fmt': ('api/mac.html#word_fmt', 'solvelink/mac.py'),
+                               'solvelink.mac.word_replace': ('api/mac.html#word_replace', 'solvelink/mac.py'),
+                               'solvelink.mac.word_comment': ('api/mac.html#word_comment', 'solvelink/mac.py')}}}
 
 docs = {'API': ['solvelink.core', 'solvelink.mac']}

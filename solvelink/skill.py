@@ -1,11 +1,9 @@
 """Drive Chrome (`JsCDP`), duplex `/api/wsx` relay channels (`Channel`), and macOS AppleScript + `.sdef` dictionaries (`osa`, `word`, `xl`, `ppt`, `sd`, `sdfind`) from a Solveit kernel.
 
-notation: /why
-
 ### Setup & sandbox
 
 - `from solvelink import *` exports `JsCDP`, `Channel`, `link_yolo`, `fastcdp` helpers, and `solvelink.mac`
-- safepyrun: call `link_yolo()` when host permits browser and macOS control    /importing grants no sandbox permissions
+- safepyrun: importing grants no sandbox permissions; call `link_yolo()` when host permits browser and macOS control
 
 ### Browser (`JsCDP`) & channels (`Channel`)
 
@@ -15,7 +13,7 @@ notation: /why
 ### macOS AppleScript (`solvelink.mac`)
 
 - requires `solvebridge` on `/api/wsx?chan=mac`; sync `osa`/`word`/`xl`/`ppt` (async `a*`) wait for `ping`/`hello`, return stdout, raise `TimeoutError` if disconnected and `RuntimeError` if denied or nonzero exit
-- Microsoft Word drafting: MUST read `doc(solvelink.wordskill)` before scripting Word
+- Microsoft Word: MUST read `doc(solvelink.wordskill)` before scripting Word; prefer sync `word_read`/`word_add`/`word_fmt`/`word_replace`/`word_comment` for single edits, and composable builders `as_str`/`word_scope`/`word_font`/`word_span` to batch multiple edits into one `word(...)` call
 
 ### AppleScript vocabularies (`sd`, `sdfind`, `sdef`)
 
@@ -27,6 +25,6 @@ notation: /why
 """
 
 from .core import JsCDP, Channel, link_yolo
-from .mac import osa, aosa, word, xl, ppt, sdefs, sd, sdfind, sdef, asdef
+from .mac import osa, aosa, word, xl, ppt, sdefs, sd, sdfind, sdef, asdef, as_str, word_scope, word_font, word_span, word_read, word_add, word_fmt, word_replace, word_comment
 
-__all__ = ['JsCDP', 'Channel', 'link_yolo', 'osa', 'aosa', 'word', 'xl', 'ppt', 'sdefs', 'sd', 'sdfind', 'sdef', 'asdef']
+__all__ = ['JsCDP', 'Channel', 'link_yolo', 'osa', 'aosa', 'word', 'xl', 'ppt', 'sdefs', 'sd', 'sdfind', 'sdef', 'asdef', 'as_str', 'word_scope', 'word_font', 'word_span', 'word_read', 'word_add', 'word_fmt', 'word_replace', 'word_comment']

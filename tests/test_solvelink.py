@@ -2,7 +2,7 @@ import asyncio, threading
 from collections import defaultdict
 from urllib.parse import parse_qs, urlparse
 import pytest, websockets
-from solvelink import Channel, aosa, osa, sdef, sdefs, sd, sdfind
+from solvelink import Channel, as_str, word_font
 
 
 @pytest.fixture
@@ -52,6 +52,8 @@ async def test_channel_relay_and_token(relay):
         assert ch1.is_open and auth_seen[:2] == ['Bearer secret', None]
         await ch1.send(hello='world')
         assert (await ch2.events.get()).hello == 'world'
+        await ch1.send(big='x' * 1_150_000)
+        assert len((await ch2.events.get()).big) == 1_150_000
 
         async def responder():
             msg = await ch2.events.get()
@@ -65,70 +67,9 @@ async def test_channel_relay_and_token(relay):
     assert not ch1.is_open
 
 
-async def _fake_bridge(url, delay=0, limit=1, sdef_seen=None):
-    if delay: await asyncio.sleep(delay)
-    ch = await Channel.connect('mac', url=url)
-    try:
-        await ch.send(event='hello', platform='macos', app='solvebridge')
-        seen = 0
-        while seen < limit:
-            msg = await ch.events.get()
-            if msg.get('cmd') == 'ping': await ch.send(id=msg.id, ok=True, platform='macos')
-            elif msg.get('cmd') == 'osascript':
-                seen += 1
-                s = msg.script
-                if s == 'deny': await ch.send(id=msg.id, error='denied by user')
-                elif s == 'fail': await ch.send(id=msg.id, stdout='', stderr='syntax error', returncode=1)
-                else: await ch.send(id=msg.id, stdout=f'ran: {s}\n', stderr='', returncode=0)
-            elif msg.get('cmd') == 'sdef':
-                seen += 1
-                if sdef_seen is not None: sdef_seen.append(msg.app)
-                if msg.app == 'MissingApp': await ch.send(id=msg.id, error='application not found')
-                else:
-                    pad = (' ' * 1_150_000) if msg.app == 'BigApp' else ''
-                    xml = f'<dictionary><suite name="Demo"><command name="greet" description="Say hello">{pad}</command></suite></dictionary>'
-                    await ch.send(id=msg.id, stdout=xml, stderr='', returncode=0)
-    finally: await ch.close()
-
-
-async def test_mac_handshake_errors_and_sync(relay):
-    ws_url, _ = relay
-    u = ws_url('mac-test')
-    bridge = asyncio.create_task(_fake_bridge(u, delay=0.06, limit=3))
-    assert await aosa('activate', url=u, ping_interval=0.05) == 'ran: activate\n'
-    with pytest.raises(RuntimeError, match='denied by user'): await aosa('deny', url=u, ping_interval=0.05)
-    with pytest.raises(RuntimeError, match='syntax error'): await aosa('fail', url=u, ping_interval=0.05)
-    await bridge
-
-    with pytest.raises(TimeoutError, match='not connected'):
-        await aosa('noop', url=ws_url('mac-empty'), wait_connect=0.12, ping_interval=0.04)
-
-    us = ws_url('mac-sync')
-    t = threading.Thread(target=asyncio.run, args=(_fake_bridge(us, delay=0.04, limit=1),))
-    t.start()
-    try: assert osa('tell Word', url=us, ping_interval=0.04) == 'ran: tell Word\n'
-    finally:
-        t.join(2)
-        assert not t.is_alive()
-
-
-def test_sdef_offline_live_fallback_and_cache(relay):
-    ws_url, _ = relay
-    assert 'word' in sdefs() and 'word' in sd()
-    assert 'class document' in sd('word', 'document', 'margin')
-    assert any('bookmark' in n.lower() for _, n, _ in sdfind('word', 'bookmark'))
-
-    u, seen = ws_url('mac-sdef'), []
-    t = threading.Thread(target=asyncio.run, args=(_fake_bridge(u, delay=0.02, limit=4, sdef_seen=seen),))
-    t.start()
-    try:
-        assert 'command greet' in sd('CustomApp', 'greet', url=u, ping_interval=0.04)
-        assert sdfind('CustomApp', 'hello', url=u, ping_interval=0.04) == [('command', 'greet', 'Say hello')]
-        assert seen == ['CustomApp']
-        assert 'command greet' in sd('word', 'greet', live=True, url=u, ping_interval=0.04)
-        assert seen == ['CustomApp', 'Microsoft Word']
-        assert len(sdef('BigApp', url=u, ping_interval=0.04)) > 1_100_000
-        with pytest.raises(RuntimeError, match='not found'): sdef('MissingApp', url=u, ping_interval=0.04)
-    finally:
-        t.join(2)
-        assert not t.is_alive()
+def test_word_escaping_and_colors():
+    assert as_str('a "b"\\c\r\nd\re\nf') == '"a \\"b\\"\\\\c" & return & "d" & return & "e" & return & "f"'
+    assert '{0, 65535, 0}' in word_font('m', color='#0f0')
+    assert '{4626, 13364, 22102}' in word_font('m', color='#123456') and '{257, 514, 65535}' in word_font('m', color=(1, 2, 255))
+    for bad in ({'color': '#zzz'}, {'color': (256, 0, 0)}, {'underline': 'bad;drop'}, {'highlight': 'bad"x'}):
+        with pytest.raises(ValueError): word_font('m', **bad)

@@ -16,7 +16,7 @@ classifiers = [
 ]
 dependencies = [
     "fastcdp>=0.0.7",
-    "fastcore",
+    "fastcore>=2.3.17",
     "websockets>=14",
     "macscript>=0.1.1",
 ]
@@ -42,7 +42,7 @@ solvelink = "solvelink._modidx:d"
 
 [project.entry-points.pyskills]
 solvelink = "solvelink.skill"
-solvelink_word = "solvelink.wordskill"
+
 [tool.fastship]
 branch = "main"
 

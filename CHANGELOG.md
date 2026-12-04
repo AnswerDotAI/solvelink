@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.12
+
+### New Features
+
+- Add Word helpers (`word_read`/add/fmt/replace/comment) and composable AppleScript builders (`as_str`, `word_scope`, `word_font`, `word_span`) ([#12](https://github.com/AnswerDotAI/solvelink/issues/12))
+
+
 ## 0.0.11
 
 ### New Features

@@ -61,7 +61,7 @@ class Channel:
         "Connect to `chan` and start reading inbound frames."
         self = cls(chan, url=url)
         headers = {'Authorization': f'Bearer {token}'} if token else None
-        self._ws = await websockets.connect(self.url, additional_headers=headers)
+        self._ws = await websockets.connect(self.url, additional_headers=headers, max_size=None)
         self._reader = asyncio.create_task(self._read_loop())
         return self
 

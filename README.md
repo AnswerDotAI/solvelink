@@ -75,6 +75,18 @@ set style of tr to style heading1
 ''')
 ```
 
+### Searching AppleScript vocabularies (`sd`, `sdfind`, `sdef`)
+
+`sdefs`, `sd`, and `sdfind` search 18 bundled XInclude-expanded macOS `.sdef.gz` dictionaries offline via `macscript.asvocab` (including Word, Excel, PowerPoint, Finder, System Events, and StandardAdditions), and automatically fall back to session-cached `sdef()` lookups through `solvebridge` (without prompting) for any unbundled app installed on your Mac:
+
+```python
+sdefs()                          # list bundled apps
+sd('word')                       # list Word suites
+sd('word', 'document', 'margin') # filter members on large classes
+sdfind('word', 'bookmark')       # search names and descriptions
+sd('OmniFocus', 'task')          # unbundled Mac app via solvebridge (cached)
+```
+
 ## Allowing LLM access in Solveit
 
 Call `link_yolo()` to register `JsCDP` and all `solvelink.mac` helpers with `pyskills.allow` for Solveit's `safepyrun`:

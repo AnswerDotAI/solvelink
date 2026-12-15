@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.13
+
+### New Features
+
+- Add Unix domain socket support to Channel ([#13](https://github.com/AnswerDotAI/solvelink/pull/13)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.12
 
 ### New Features

@@ -18,6 +18,7 @@ __all__ = ['JsCDP', 'Channel', 'link_yolo']
 
 from fastcore.utils import *
 from fastcore.net import norm_uds_url, split_uds_url
+from urllib.parse import urlsplit
 import asyncio,json,uuid,websockets
 from fastcdp.ext import *
 import fastcdp.ext
@@ -49,10 +50,11 @@ class Channel:
         chan:str,     # Relay channel name
         url:str=None, # Full WebSocket relay URL (defaults to `/api/wsx?chan={chan}` on `JUPYGATE_URL`)
     ):
-        if not url:
-            base = norm_uds_url(os.environ.get('JUPYGATE_URL', 'http://127.0.0.1:8787')).rstrip('/')
-            url = f"{re.sub('^http', 'ws', base, flags=re.I)}/api/wsx?chan={chan}"
-        self.url = url
+        raw = url or os.environ.get('JUPYGATE_URL', 'http://127.0.0.1:8787')
+        base = re.sub('^http', 'ws', norm_uds_url(raw, 'ws+unix'), flags=re.I)
+        if not url or (urlsplit(str(url)).scheme == 'unix' and not urlsplit(str(url)).query):
+            base = f"{base.rstrip('/')}/api/wsx?chan={chan}"
+        self.url = base
         self._replies,self.events = {},asyncio.Queue()
 
     @classmethod

@@ -16,7 +16,7 @@ classifiers = [
 ]
 dependencies = [
     "fastcdp>=0.0.7",
-    "fastcore>=2.3.17",
+    "fastcore>=2.3.21",
     "websockets>=14",
     "macscript>=0.1.1",
 ]

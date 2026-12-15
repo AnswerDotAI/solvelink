@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.14
+
+### Bug Fixes
+
+- Accept explicit http+unix:// and unix: URLs in Channel ([#14](https://github.com/AnswerDotAI/solvelink/pull/14)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.13
 
 ### New Features

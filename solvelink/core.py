@@ -17,6 +17,7 @@ await cdp.close()
 __all__ = ['JsCDP', 'Channel', 'link_yolo']
 
 from fastcore.utils import *
+from fastcore.net import norm_uds_url, split_uds_url
 import asyncio,json,uuid,websockets
 from fastcdp.ext import *
 import fastcdp.ext
@@ -48,8 +49,10 @@ class Channel:
         chan:str,     # Relay channel name
         url:str=None, # Full WebSocket relay URL (defaults to `/api/wsx?chan={chan}` on `JUPYGATE_URL`)
     ):
-        base = os.environ.get('JUPYGATE_URL', 'http://127.0.0.1:8787').rstrip('/')
-        self.url = url or f"{re.sub('^http', 'ws', base)}/api/wsx?chan={chan}"
+        if not url:
+            base = norm_uds_url(os.environ.get('JUPYGATE_URL', 'http://127.0.0.1:8787')).rstrip('/')
+            url = f"{re.sub('^http', 'ws', base, flags=re.I)}/api/wsx?chan={chan}"
+        self.url = url
         self._replies,self.events = {},asyncio.Queue()
 
     @classmethod
@@ -61,7 +64,9 @@ class Channel:
         "Connect to `chan` and start reading inbound frames."
         self = cls(chan, url=url)
         headers = {'Authorization': f'Bearer {token}'} if token else None
-        self._ws = await websockets.connect(self.url, additional_headers=headers, max_size=None)
+        ws_url, uds = split_uds_url(self.url)
+        kw = dict(additional_headers=headers, max_size=None)
+        self._ws = await (websockets.unix_connect(uds, ws_url, **kw) if uds else websockets.connect(ws_url, **kw))
         self._reader = asyncio.create_task(self._read_loop())
         return self
 

@@ -30,9 +30,11 @@ class JsCDP(ExtCDP):
     async def connect(cls,
         chan:str='cdp', # Relay channel name the extension serves
         debug:bool=None, # Print CDP events as they arrive?
+        url:str=None,    # Gateway base URL or full WebSocket relay URL (defaults to `JUPYGATE_URL`)
+        token:str=None,  # Optional bearer token for token-gated gateways
     ) -> 'JsCDP': # Connected `JsCDP` client
         "Connect to the browser extension relay on `chan`."
-        return await super().connect(await Channel.connect(chan), debug=debug)
+        return await super().connect(await Channel.connect(chan, url=url, token=token), debug=debug)
 
 
 class Channel:
@@ -48,19 +50,20 @@ class Channel:
     """
     def __init__(self,
         chan:str,     # Relay channel name
-        url:str=None, # Full WebSocket relay URL (defaults to `/api/wsx?chan={chan}` on `JUPYGATE_URL`)
+        url:str=None, # Gateway base URL or full WebSocket relay URL (defaults to `JUPYGATE_URL`)
     ):
         raw = url or os.environ.get('JUPYGATE_URL', 'http://127.0.0.1:8787')
         base = re.sub('^http', 'ws', norm_uds_url(raw, 'ws+unix'), flags=re.I)
-        if not url or (urlsplit(str(url)).scheme == 'unix' and not urlsplit(str(url)).query):
-            base = f"{base.rstrip('/')}/api/wsx?chan={chan}"
+        u = urlsplit(base)
+        http_base = bool(url) and str(url).lower().startswith('http') and not u.path.rstrip('/').endswith('/wsx')
+        if not url or (not u.query and (u.path in ('', '/') or http_base)): base = f"{base.rstrip('/')}/api/wsx?chan={chan}"
         self.url = base
         self._replies,self.events = {},asyncio.Queue()
 
     @classmethod
     async def connect(cls,
         chan:str,       # Channel name; peers connecting to the same name hear each other
-        url:str=None,   # Full relay URL (defaults to `/api/wsx` on `JUPYGATE_URL`)
+        url:str=None,   # Gateway base URL or full relay URL (defaults to `JUPYGATE_URL`)
         token:str=None, # Optional bearer token for token-gated gateways
     ) -> 'Channel': # Connected `Channel` instance with background reader task running
         "Connect to `chan` and start reading inbound frames."

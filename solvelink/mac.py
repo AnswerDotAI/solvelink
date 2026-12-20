@@ -57,7 +57,7 @@ def _run_sync(coro):
 def _tell(app, scr): return f'tell application "{app}"\n{scr}\nend tell'
 
 
-async def _mac_cmd(cmd, chan='mac', url=None, token=None, timeout=60, wait_connect=25, ping_interval=1.5, **payload):
+async def _mac_cmd(cmd, chan='mac', url=None, token=None, timeout=220, wait_connect=25, ping_interval=1.5, **payload):
     ch = await Channel.connect(chan, url=url, token=token)
     try:
         await _wait_bridge(ch, wait_connect, ping_interval)
@@ -73,9 +73,9 @@ async def _mac_cmd(cmd, chan='mac', url=None, token=None, timeout=60, wait_conne
 async def aosa(
     script:str, # AppleScript source to run on the connected Mac
     chan:str='mac', # Relay channel name `solvebridge` connects to
-    url:str=None, # Full relay URL (defaults to `/api/wsx` on `JUPYGATE_URL`)
+    url:str=None, # Gateway base URL or full relay URL (defaults to `JUPYGATE_URL`)
     token:str=None, # Optional bearer token for token-gated gateways
-    timeout:float=60, # Seconds to wait for approval and execution
+    timeout:float=220, # Seconds to wait for approval and execution
     wait_connect:float=25, # Seconds to wait for `solvebridge` to answer `ping` or `hello`
     ping_interval:float=1.5, # Seconds between `ping` probes while waiting for `solvebridge`
 ) -> str: # Standard output from `osascript`

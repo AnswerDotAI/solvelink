@@ -61,3 +61,16 @@ def test_word_escaping_and_colors():
     assert '{4626, 13364, 22102}' in word_font('m', color='#123456') and '{257, 514, 65535}' in word_font('m', color=(1, 2, 255))
     for bad in ({'color': '#zzz'}, {'color': (256, 0, 0)}, {'underline': 'bad;drop'}, {'highlight': 'bad"x'}):
         with pytest.raises(ValueError): word_font('m', **bad)
+
+
+def test_channel_urls():
+    for url, exp in [
+        ('http+unix://%2Frun%2Frg.sock', 'ws+unix://%2Frun%2Frg.sock/api/wsx?chan=mac'),
+        ('http+unix://%2Frun%2Frg.sock/', 'ws+unix://%2Frun%2Frg.sock/api/wsx?chan=mac'),
+        ('ws+unix://%2Frun%2Frg.sock', 'ws+unix://%2Frun%2Frg.sock/api/wsx?chan=mac'),
+        ('unix:/run/rg.sock', 'ws+unix://%2Frun%2Frg.sock/api/wsx?chan=mac'),
+        ('http://127.0.0.1:8787', 'ws://127.0.0.1:8787/api/wsx?chan=mac'),
+        ('https://inst.solve.it.com/rusty', 'wss://inst.solve.it.com/rusty/api/wsx?chan=mac'),
+        ('http+unix://%2Frun%2Frg.sock/api/wsx?chan=cdp', 'ws+unix://%2Frun%2Frg.sock/api/wsx?chan=cdp'),
+        ('ws://127.0.0.1:8787/custom', 'ws://127.0.0.1:8787/custom'),
+    ]: assert Channel('mac', url=url).url == exp

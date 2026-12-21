@@ -27,33 +27,25 @@ from macscript.asvocab import app_name, sd as _sd, sdfind as _sdfind, sdef_path,
 from solvelink.core import Channel
 
 
-async def _wait_hello(ch):
-    while True:
-        if (await ch.events.get()).get('event') == 'hello': return
+async def _wait_bridge(ch, wait_connect, ping_interval):
+    "Wait until a solvebridge peer answers ping or announces hello."
+    async def hello():
+        while (await ch.events.get()).get('event') != 'hello': pass
 
+    async def ping():
+        while True:
+            with suppress(TimeoutError):
+                if (await ch.request(timeout=ping_interval, cmd='ping')).get('ok'): return
+                await asyncio.sleep(ping_interval)
 
-async def _wait_bridge(ch, wait_connect=25, ping_interval=1.5):
-    "Wait until a solvebridge peer answers `ping` or announces `hello` on `ch`"
-    loop = asyncio.get_running_loop()
-    deadline = loop.time() + wait_connect
-    hello = asyncio.create_task(_wait_hello(ch))
+    tasks = [asyncio.create_task(f()) for f in (hello, ping)]
     try:
-        while (rem := deadline - loop.time()) > 0:
-            ping = asyncio.create_task(ch.request(timeout=min(ping_interval, rem), cmd='ping'))
-            done, _ = await asyncio.wait((hello, ping), return_when=asyncio.FIRST_COMPLETED)
-            if hello in done:
-                ping.cancel()
-                with suppress(asyncio.CancelledError, TimeoutError): await ping
-                return
-            try:
-                if (await ping).get('ok'): return
-                await asyncio.sleep(min(ping_interval, max(0, deadline - loop.time())))
-            except TimeoutError: pass
-        raise TimeoutError(f"solvebridge is not connected on {ch.url}")
+        done, _ = await asyncio.wait(tasks, timeout=wait_connect, return_when=asyncio.FIRST_COMPLETED)
+        if not done: raise TimeoutError(f"solvebridge is not connected on {ch.url}")
+        for task in done: await task
     finally:
-        if not hello.done():
-            hello.cancel()
-            with suppress(asyncio.CancelledError): await hello
+        for task in tasks: task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 def _run_sync(coro):
@@ -65,10 +57,10 @@ def _run_sync(coro):
 def _tell(app, scr): return f'tell application "{app}"\n{scr}\nend tell'
 
 
-async def _mac_cmd(cmd, *, chan='mac', url=None, token=None, timeout=60, wait_connect=25, ping_interval=1.5, **payload):
+async def _mac_cmd(cmd, chan='mac', url=None, token=None, timeout=60, wait_connect=25, ping_interval=1.5, **payload):
     ch = await Channel.connect(chan, url=url, token=token)
     try:
-        await _wait_bridge(ch, wait_connect=wait_connect, ping_interval=ping_interval)
+        await _wait_bridge(ch, wait_connect, ping_interval)
         res = await ch.request(timeout=timeout, cmd=cmd, **payload)
     finally: await ch.close()
     if (err := res.get('error')): raise RuntimeError(f"{cmd}: {err}")
@@ -88,7 +80,7 @@ async def aosa(
     ping_interval:float=1.5, # Seconds between `ping` probes while waiting for `solvebridge`
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `script` on the user's Mac through `solvebridge` and return stdout."
-    return await _mac_cmd('osascript', script=script, chan=chan, url=url, token=token, timeout=timeout, wait_connect=wait_connect, ping_interval=ping_interval)
+    return await _mac_cmd('osascript', chan, url, token, timeout, wait_connect, ping_interval, script=script)
 
 
 @delegates(aosa)
@@ -228,17 +220,17 @@ def _as_bool(v:bool) -> str: return 'true' if v else 'false'
 
 
 def _as_enum(v:str, pfx:str='') -> str:
-    s = ' '.join(v.strip().lower().split())
-    if not s or not re.fullmatch(r'[a-z0-9 ]+', s): raise ValueError(f'invalid AppleScript enum: {v!r}')
-    return s if not pfx or s.startswith(pfx) else f'{pfx}{s}'
+    s = ' '.join(v.lower().split())
+    if not re.fullmatch(r'[a-z0-9 ]+', s): raise ValueError(f'invalid AppleScript enum: {v!r}')
+    return s if s.startswith(pfx) else f'{pfx}{s}'
 
 
 def _rgb8(c) -> tuple[int, int, int]:
     if isinstance(c, str):
         h = c.strip().lstrip('#')
         if len(h) == 3: h = ''.join(x * 2 for x in h)
-        if len(h) != 6 or not re.fullmatch(r'[0-9a-fA-F]{6}', h): raise ValueError(f'invalid hex color: {c!r}')
-        return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
+        if not re.fullmatch(r'[0-9a-fA-F]{6}', h): raise ValueError(f'invalid hex color: {c!r}')
+        return tuple(bytes.fromhex(h))
     if isinstance(c, (tuple, list)) and len(c) == 3 and all(isinstance(x, int) and 0 <= x <= 255 for x in c): return tuple(c)
     raise ValueError(f'invalid color: {c!r}')
 
@@ -254,11 +246,15 @@ def _doc_expr(doc:str | None) -> str: return 'active document' if doc is None el
 def _pop(kw:dict, keys) -> dict: return {k: kw.pop(k) for k in keys if k in kw}
 
 
+def _as_text(s):
+    lines = re.split(r'\r\n?|\n', s.replace('\\', '\\\\').replace('"', '\\"'))
+    return '"' + '" & return & "'.join(lines) + '"', len(lines)
+
 def as_str(
     s:str, # Python string to encode as an AppleScript expression
 ) -> str: # AppleScript string literal (newlines joined with `& return &`)
     "Encode `s` as an AppleScript string expression with quotes, backslashes, and newlines escaped."
-    return ' & return & '.join('"' + p.replace('\\', '\\\\').replace('"', '\\"') + '"' for p in s.replace('\r\n', '\n').replace('\r', '\n').split('\n'))
+    return _as_text(s)[0]
 
 
 def word_scope(
@@ -387,7 +383,7 @@ def word_add(
     "Add paragraph(s) to a new or open Word document, preserving `next paragraph style` on append."
     doc = kwargs.pop('doc', None)
     if new and (after is not None or doc is not None): raise ValueError('new=True cannot be combined with doc or after')
-    t, n_lines = as_str(text), len(text.replace('\r\n', '\n').replace('\r', '\n').split('\n'))
+    t, n_lines = _as_text(text)
     head = 'set d to make new document' if new else f'set d to {_doc_expr(doc)}'
     if new:
         body = rf'''set content of text object of d to {t}

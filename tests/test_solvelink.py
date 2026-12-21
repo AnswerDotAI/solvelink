@@ -1,47 +1,28 @@
-import asyncio, threading
+import asyncio
 from collections import defaultdict
 from urllib.parse import parse_qs, urlparse
 import pytest, websockets
 from solvelink import Channel, as_str, word_font
+from solvelink.mac import _wait_bridge
 
 
 @pytest.fixture
-def relay():
-    "Background-thread `/api/wsx?chan=...` broadcast relay matching Rustygate's wire contract"
-    chans, auth_seen, ready, stop_ev = defaultdict(set), [], threading.Event(), None
-    port_box, loop_box = [], []
+async def relay():
+    "Local WebSocket relay matching Rustygate's wire contract."
+    chans, auth_seen = defaultdict(set), []
+    async def handler(ws):
+        auth_seen.append(ws.request.headers.get('Authorization'))
+        chan = parse_qs(urlparse(ws.request.path).query)['chan'][0]
+        peers = chans[chan]
+        peers.add(ws)
+        try:
+            async for frame in ws:
+                for peer in peers - {ws}: await peer.send(frame)
+        finally: peers.remove(ws)
 
-    async def _run():
-        nonlocal stop_ev
-        stop_ev = asyncio.Event()
-        loop_box.append(asyncio.get_running_loop())
-        async def handler(ws):
-            auth_seen.append(ws.request.headers.get('Authorization'))
-            chan = (parse_qs(urlparse(ws.request.path).query).get('chan') or [''])[0]
-            if not chan: return await ws.close(4000, 'chan required')
-            peers = chans[chan]
-            peers.add(ws)
-            try:
-                async for frame in ws:
-                    for p in list(peers - {ws}):
-                        try: await p.send(frame)
-                        except Exception: pass
-            finally:
-                peers.discard(ws)
-                if not peers: chans.pop(chan, None)
-
-        async with websockets.serve(handler, '127.0.0.1', 0, max_size=None) as srv:
-            port_box.append(srv.sockets[0].getsockname()[1])
-            ready.set()
-            await stop_ev.wait()
-
-    t = threading.Thread(target=asyncio.run, args=(_run(),), daemon=True)
-    t.start()
-    assert ready.wait(5)
-    try: yield (lambda chan: f'ws://127.0.0.1:{port_box[0]}/api/wsx?chan={chan}'), auth_seen
-    finally:
-        loop_box[0].call_soon_threadsafe(stop_ev.set)
-        t.join(5)
+    async with websockets.serve(handler, '127.0.0.1', 0, max_size=None) as srv:
+        port = srv.sockets[0].getsockname()[1]
+        yield (lambda chan: f'ws://127.0.0.1:{port}/api/wsx?chan={chan}'), auth_seen
 
 
 async def test_channel_relay_and_token(relay):
@@ -61,6 +42,13 @@ async def test_channel_relay_and_token(relay):
         t = asyncio.create_task(responder())
         assert (await ch1.request(x=21)).result == 42
         await t
+
+        for announce in (False, True):
+            ready = asyncio.create_task(_wait_bridge(ch1, 5, 5))
+            ping = await ch2.events.get()
+            if announce: await ch2.send(event='hello')
+            else: await ch2.send(id=ping.id, ok=True)
+            await ready
     finally:
         await ch1.close()
         await ch2.close()

@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.15
+
+### Bug Fixes
+
+- Cancel bridge probes when connection setup ends ([#16](https://github.com/AnswerDotAI/solvelink/pull/16)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.14
 
 ### Bug Fixes

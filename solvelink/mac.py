@@ -18,10 +18,11 @@ word("activate\nmake new document")
 
 __all__ = ['aosa', 'osa', 'aword', 'word', 'axl', 'xl', 'appt', 'ppt', 'asdef', 'sdef', 'sdefs', 'sd', 'sdfind', 'as_str', 'word_scope', 'word_font', 'word_span', 'word_read', 'word_add', 'word_fmt', 'word_replace', 'word_comment']
 
-import asyncio,concurrent.futures,re
+import asyncio, re
 from contextlib import suppress
 from pathlib import Path
 from textwrap import indent
+from fastcore.aio import run_sync
 from fastcore.meta import delegates
 from macscript.asvocab import app_name, sd as _sd, sdfind as _sdfind, sdef_path, sdefs
 from solvelink.core import Channel
@@ -48,16 +49,18 @@ async def _wait_bridge(ch, wait_connect, ping_interval):
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
-def _run_sync(coro):
-    try: asyncio.get_running_loop()
-    except RuntimeError: return asyncio.run(coro)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex: return ex.submit(asyncio.run, coro).result()
-
-
 def _tell(app, scr): return f'tell application "{app}"\n{scr}\nend tell'
 
 
-async def _mac_cmd(cmd, chan='mac', url=None, token=None, timeout=60, wait_connect=25, ping_interval=1.5, **payload):
+async def _mac_cmd(
+    cmd, payload, *,
+    chan:str='mac', # Relay channel name `solvebridge` connects to
+    url:str=None, # Full relay URL (defaults to `/api/wsx` on `JUPYGATE_URL`)
+    token:str=None, # Optional bearer token for token-gated gateways
+    timeout:float=60, # Seconds to wait for approval and execution
+    wait_connect:float=25, # Seconds to wait for `solvebridge` to answer `ping` or `hello`
+    ping_interval:float=1.5, # Seconds between `ping` probes while waiting for `solvebridge`
+):
     ch = await Channel.connect(chan, url=url, token=token)
     try:
         await _wait_bridge(ch, wait_connect, ping_interval)
@@ -70,17 +73,13 @@ async def _mac_cmd(cmd, chan='mac', url=None, token=None, timeout=60, wait_conne
     return res.get('stdout', '')
 
 
+@delegates(_mac_cmd)
 async def aosa(
     script:str, # AppleScript source to run on the connected Mac
-    chan:str='mac', # Relay channel name `solvebridge` connects to
-    url:str=None, # Full relay URL (defaults to `/api/wsx` on `JUPYGATE_URL`)
-    token:str=None, # Optional bearer token for token-gated gateways
-    timeout:float=60, # Seconds to wait for approval and execution
-    wait_connect:float=25, # Seconds to wait for `solvebridge` to answer `ping` or `hello`
-    ping_interval:float=1.5, # Seconds between `ping` probes while waiting for `solvebridge`
+    **kwargs
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `script` on the user's Mac through `solvebridge` and return stdout."
-    return await _mac_cmd('osascript', chan, url, token, timeout, wait_connect, ping_interval, script=script)
+    return await _mac_cmd('osascript', dict(script=script), **kwargs)
 
 
 @delegates(aosa)
@@ -89,7 +88,7 @@ def osa(
     **kwargs
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `script` synchronously on the user's Mac through `solvebridge` and return stdout."
-    return _run_sync(aosa(script, **kwargs))
+    return run_sync(aosa(script, **kwargs))
 
 
 """## Microsoft Office helpers
@@ -160,16 +159,16 @@ Search bundled dictionaries offline via `macscript.asvocab`, or fetch XInclude-e
 _LIVE_SDEFS = {}
 
 
-@delegates(aosa)
+@delegates(_mac_cmd)
 async def asdef(app:str, **kwargs) -> str: # XInclude-expanded `.sdef` XML
     "Fetch XInclude-expanded `.sdef` XML for `app` (name, alias like `word`/`xl`/`ppt`/`se`/`osax`/`chrome`, or `.app`/`.osax` path) through `solvebridge` without prompting."
-    return await _mac_cmd('sdef', app=app_name(app), **kwargs)
+    return await _mac_cmd('sdef', dict(app=app_name(app)), **kwargs)
 
 
 @delegates(asdef)
 def sdef(app:str, **kwargs) -> str: # XInclude-expanded `.sdef` XML
     "Fetch XInclude-expanded `.sdef` XML for `app` (name, alias, or `.app`/`.osax` path) synchronously through `solvebridge`."
-    return _run_sync(asdef(app, **kwargs))
+    return run_sync(asdef(app, **kwargs))
 
 
 def _sdef_src(app, live=False, **kwargs):

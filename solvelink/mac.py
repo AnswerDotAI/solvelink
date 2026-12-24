@@ -278,18 +278,18 @@ def word_font(
     size:int | float | None=None, # Font size in points
 ) -> str: # AppleScript statements applying the requested formatting to `target`
     "Return AppleScript statements applying font and highlight properties to `target`."
-    fs = []
-    if bold is not None: fs.append(f'set bold of _f to {_as_bool(bold)}')
-    if italic is not None: fs.append(f'set italic of _f to {_as_bool(italic)}')
+    props = {}
+    if bold is not None: props['bold'] = _as_bool(bold)
+    if italic is not None: props['italic'] = _as_bool(italic)
     if underline is not None:
-        u = 'underline single' if underline is True else 'underline none' if underline is False else _as_enum(underline, 'underline ')
-        fs.append(f'set underline of _f to {u}')
-    if font is not None: fs.append(f'set name of _f to {as_str(font)}')
-    if size is not None: fs.append(f'set font size of _f to {size}')
+        props['underline'] = 'underline single' if underline is True else 'underline none' if underline is False else _as_enum(underline, 'underline ')
+    if font is not None: props['name'] = as_str(font)
+    if size is not None: props['font size'] = size
     if color is not None:
-        if isinstance(color, str) and not color.strip().startswith('#'): fs.append(f'set color index of _f to {_as_enum(color)}')
-        else: fs.append(f'set color of _f to {{{", ".join(str(x * 257) for x in _rgb8(color))}}}')
-    stmts = [f'set _f to font object of {target}', *fs] if fs else []
+        if isinstance(color, str) and not color.strip().startswith('#'): props['color index'] = _as_enum(color)
+        else: props['color'] = '{' + ', '.join(str(x * 257) for x in _rgb8(color)) + '}'
+    stmts = [f'set _f to font object of {target}'] if props else []
+    stmts.extend(f'set {name} of _f to {value}' for name, value in props.items())
     if highlight is not None:
         h = 'yellow' if highlight is True else 'no highlight' if highlight in (False, 'none', 'no highlight') else _as_enum(highlight)
         stmts.append(f'set highlight color index of {target} to {h}')
@@ -344,12 +344,12 @@ def word_read(
 ) -> str: # Header (`doc (N paras, track=..., revs=..., comments=...)`) followed by numbered `[style]: text` lines
     "Return a compact numbered paragraph snapshot of the target Word document."
     doc = kwargs.pop('doc', None)
-    if paras is None: lo, hi = '1', '_cnt'
-    elif isinstance(paras, int): lo = hi = _pidx(paras, '_cnt')
-    elif isinstance(paras, (slice, tuple, list)) and (isinstance(paras, slice) or len(paras) == 2):
-        a, b = (paras.start, paras.stop) if isinstance(paras, slice) else paras
-        lo, hi = (_pidx(a, '_cnt') if a is not None else '1'), (_pidx(b, '_cnt') if b is not None else '_cnt')
+    if isinstance(paras, slice): paras = paras.start, paras.stop
+    if paras is None or isinstance(paras, int): start = end = paras
+    elif isinstance(paras, (tuple, list)) and len(paras) == 2: start, end = paras
     else: raise ValueError(f'paras must be int, (start, end), slice, or None: {paras!r}')
+    lo = '1' if start is None else _pidx(start, '_cnt')
+    hi = '_cnt' if end is None else _pidx(end, '_cnt')
     scr = rf'''set d to {_doc_expr(doc)}
 set _cnt to count of paragraphs of d
 set _out to {{(name of d) & tab & _cnt & tab & (track revisions of d as text) & tab & (count of (get every revision of d)) & tab & (count of (get every Word comment of d))}}

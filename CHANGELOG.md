@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.0.16
+
+### Bug Fixes
+
+- Stop Word replacements at the end of the selected range ([#17](https://github.com/AnswerDotAI/solvelink/pull/17)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.0.15
 
 ### Bug Fixes

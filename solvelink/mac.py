@@ -297,6 +297,10 @@ def word_font(
     return '\n'.join(stmts)
 
 
+def _word_find(text, case, whole_word):
+    return f'execute find _fo find text {as_str(text)} match case {_as_bool(case)} match whole word {_as_bool(whole_word)} wrap find find stop'
+
+
 @delegates(word_scope)
 def word_span(
     anchor:str, # Substring or phrase to locate within the scoped range
@@ -317,7 +321,7 @@ set _n to 0
 repeat
     set _fo to find object of selection
     clear formatting _fo
-    if not (execute find _fo find text {as_str(anchor)} match case {_as_bool(case)} match whole word {_as_bool(whole_word)} wrap find find stop) then exit repeat
+    if not ({_word_find(anchor, case, whole_word)}) then exit repeat
     set _s to selection start of selection
     set _e to selection end of selection
     if _s < _lo or _e > _lim then exit repeat
@@ -442,11 +446,12 @@ def word_replace(
     "Find and replace `old` with `new` via `execute find` (preserves bookmarks and cross-references)."
     if not old: raise ValueError('old text must not be empty')
     sk = _pop(kwargs, _FIND_KEYS)
-    scr = rf'''{word_scope(sk.get('doc'), sk.get('para'))}
+    find = _word_find(old, sk.pop('case', False), sk.pop('whole_word', False))
+    scr = rf'''{word_scope(**sk)}
 set _fo to find object of r
 clear formatting _fo
 clear formatting (replacement of _fo)
-execute find _fo find text {as_str(old)} replace with {as_str(new)} match case {_as_bool(sk.get('case', False))} match whole word {_as_bool(sk.get('whole_word', False))} replace {'replace all' if all else 'replace one'}'''
+{find} replace with {as_str(new)} replace {'replace all' if all else 'replace one'}'''
     return word(scr, **kwargs).strip().lower() == 'true'
 
 

@@ -49,7 +49,7 @@ async def _wait_bridge(ch, wait_connect, ping_interval):
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
-def _tell(app, scr): return f'tell application "{app}"\n{scr}\nend tell'
+def _tell(app, scr): return f'tell application "{app_name(app)}"\n{scr}\nend tell'
 
 
 async def _mac_cmd(
@@ -103,16 +103,16 @@ async def aword(
     **kwargs
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `scr` in Microsoft Word through `solvebridge`."
-    return await aosa(_tell("Microsoft Word", scr), **kwargs)
+    return await aosa(_tell("word", scr), **kwargs)
 
 
-@delegates(osa)
+@delegates(aword)
 def word(
     scr:str, # AppleScript body run inside `tell application "Microsoft Word"`
     **kwargs
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `scr` synchronously in Microsoft Word through `solvebridge`."
-    return osa(_tell("Microsoft Word", scr), **kwargs)
+    return run_sync(aword(scr, **kwargs))
 
 
 @delegates(aosa)
@@ -121,16 +121,16 @@ async def axl(
     **kwargs
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `scr` in Microsoft Excel through `solvebridge`."
-    return await aosa(_tell("Microsoft Excel", scr), **kwargs)
+    return await aosa(_tell("xl", scr), **kwargs)
 
 
-@delegates(osa)
+@delegates(axl)
 def xl(
     scr:str, # AppleScript body run inside `tell application "Microsoft Excel"`
     **kwargs
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `scr` synchronously in Microsoft Excel through `solvebridge`."
-    return osa(_tell("Microsoft Excel", scr), **kwargs)
+    return run_sync(axl(scr, **kwargs))
 
 
 @delegates(aosa)
@@ -139,16 +139,16 @@ async def appt(
     **kwargs
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `scr` in Microsoft PowerPoint through `solvebridge`."
-    return await aosa(_tell("Microsoft PowerPoint", scr), **kwargs)
+    return await aosa(_tell("ppt", scr), **kwargs)
 
 
-@delegates(osa)
+@delegates(appt)
 def ppt(
     scr:str, # AppleScript body run inside `tell application "Microsoft PowerPoint"`
     **kwargs
 ) -> str: # Standard output from `osascript`
     "Run AppleScript `scr` synchronously in Microsoft PowerPoint through `solvebridge`."
-    return osa(_tell("Microsoft PowerPoint", scr), **kwargs)
+    return run_sync(appt(scr, **kwargs))
 
 
 """## AppleScript dictionaries (`.sdef`)
@@ -210,11 +210,6 @@ def sdfind(
 Composable AppleScript builders (`as_str`, `word_scope`, `word_font`, `word_span`) and high-level Word helpers (`word_read`, `word_add`, `word_fmt`, `word_replace`, `word_comment`).
 """
 
-_FONT_KEYS = ('bold', 'italic', 'underline', 'highlight', 'color', 'font', 'size')
-_FIND_KEYS = ('doc', 'para', 'case', 'whole_word')
-_SPAN_KEYS = (*_FIND_KEYS, 'all')
-
-
 def _as_bool(v:bool) -> str: return 'true' if v else 'false'
 
 
@@ -242,7 +237,7 @@ def _pidx(n:int, cnt:str='(count of paragraphs of d)') -> str:
 def _doc_expr(doc:str | None) -> str: return 'active document' if doc is None else f'document {as_str(doc)}'
 
 
-def _pop(kw:dict, keys) -> dict: return {k: kw.pop(k) for k in keys if k in kw}
+def _pop_options(kwargs, fn): return {k: kwargs.pop(k) for k in fn.__kwdefaults__ if k in kwargs}
 
 
 def _as_text(s):
@@ -334,9 +329,11 @@ end repeat
 _n'''
 
 
-def _run_span(scr:str, label:str, **kwargs) -> int:
-    n = int(word(scr, **kwargs).strip() or 0)
-    if not n: raise LookupError(f'text not found in Word: {label!r}')
+def _run_span(anchor:str, body:str, **kwargs) -> int:
+    relay = _pop_options(kwargs, _mac_cmd)
+    scr = word_span(anchor, body, **kwargs)
+    n = int(word(scr, **relay).strip() or 0)
+    if not n: raise LookupError(f'text not found in Word: {anchor!r}')
     return n
 
 
@@ -430,8 +427,8 @@ def word_fmt(
     **kwargs
 ) -> int: # Number of matched spans formatted (raises `LookupError` if none matched)
     "Format occurrences of `text` in Word (Track-Changes-safe); raises `LookupError` if no match is found."
-    fk, sk = _pop(kwargs, _FONT_KEYS), _pop(kwargs, _SPAN_KEYS)
-    return _run_span(word_span(text, word_font('m', **fk), **sk), text, **kwargs)
+    body = word_font(**_pop_options(kwargs, word_font))
+    return _run_span(text, body, **kwargs)
 
 
 @delegates(word)
@@ -445,14 +442,14 @@ def word_replace(
 ) -> bool: # `True` if at least one occurrence was replaced
     "Find and replace `old` with `new` via `execute find` (preserves bookmarks and cross-references)."
     if not old: raise ValueError('old text must not be empty')
-    sk = _pop(kwargs, _FIND_KEYS)
-    find = _word_find(old, sk.pop('case', False), sk.pop('whole_word', False))
-    scr = rf'''{word_scope(**sk)}
+    relay = _pop_options(kwargs, _mac_cmd)
+    find = _word_find(old, kwargs.pop('case', False), kwargs.pop('whole_word', False))
+    scr = rf'''{word_scope(**kwargs)}
 set _fo to find object of r
 clear formatting _fo
 clear formatting (replacement of _fo)
 {find} replace with {as_str(new)} replace {'replace all' if all else 'replace one'}'''
-    return word(scr, **kwargs).strip().lower() == 'true'
+    return word(scr, **relay).strip().lower() == 'true'
 
 
 @delegates(word)
@@ -464,5 +461,5 @@ def word_comment(
 ) -> int: # Number of comments added (`1`; raises `LookupError` if `anchor` is not found)
     "Attach a Word comment to the first match of `anchor` safely; raises `LookupError` if not found."
     if not comment: raise ValueError('comment text must not be empty')
-    sk = _pop(kwargs, _FIND_KEYS)
-    return _run_span(word_span(anchor, f'make new Word comment at m with properties {{comment text:{as_str(comment)}}}', all=False, **sk), anchor, **kwargs)
+    body = f'make new Word comment at m with properties {{comment text:{as_str(comment)}}}'
+    return _run_span(anchor, body, all=False, **kwargs)
